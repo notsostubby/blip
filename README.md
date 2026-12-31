@@ -2,7 +2,9 @@
 
 A live 3D radar of the aircraft around you, in the browser — with FAA airspace drawn as 3D volumes over shaded terrain, and a headset mode for Apple Vision Pro and other WebXR devices.
 
-![blip showing traffic, airspace and terrain within 100 miles of KRDU](docs/screenshot.png)
+![blip showing live traffic, airspace and terrain within 100 miles of KRDU](docs/demo.gif)
+
+*Thirty seconds of real traffic around Raleigh-Durham, played back in five.*
 
 blip started as a browser version of **[squawk](https://github.com/cankatabaci/squawk)** by Cankat Abacı, a terminal ATC radar built on the OpenSky Network. Its OpenSky client, data models and distance/bearing maths are taken from that project; see [Credits](#credits).
 
