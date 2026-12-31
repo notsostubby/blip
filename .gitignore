@@ -1,17 +1,19 @@
-## .NET build output
+## Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+
+## Left over from the earlier .NET version
 bin/
 obj/
-out/
-publish/
-*.user
-*.suo
 
 ## Editors
-.vs/
 .vscode/
 .idea/
-*.launch
-*.DotSettings.user
 
 ## Secrets and personal settings
 # blip keeps these outside the project (see "Configuration" in the README):

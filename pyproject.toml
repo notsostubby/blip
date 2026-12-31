@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "blip"
+version = "0.2.0"
+description = "A live 3D radar of the aircraft around you, in the browser, with FAA airspace, terrain and a WebXR headset view"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.110",
+    "uvicorn>=0.29",
+    "httpx>=0.27",
+    "numpy>=1.26",
+    "pillow>=10",
+    "cryptography>=42",
+]
+
+[project.urls]
+Homepage = "https://github.com/notsostubby/blip"
+
+[project.scripts]
+blip = "blip.__main__:main"
+
+[tool.setuptools]
+packages = ["blip"]
+
+[tool.setuptools.package-data]
+blip = ["web/*", "web/vendor/*"]

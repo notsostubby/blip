@@ -2,9 +2,9 @@ MIT License
 
 Copyright (c) 2026 blip contributors
 
-Portions (Config/AppConfig.cs, Models/, Services/OpenSkyService.cs,
-Services/GeoService.cs) are from squawk, https://github.com/cankatabaci/squawk,
-Copyright (c) Cankat Abacı, released under the MIT licence.
+Portions (blip/opensky.py, blip/geo.py) are ported from squawk,
+https://github.com/cankatabaci/squawk, Copyright (c) Cankat Abacı, released
+under the MIT licence.
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -24,5 +24,5 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-The bundled three.js (wwwroot/vendor/) is separately licensed; see
-wwwroot/vendor/three.LICENSE.
+The bundled three.js (blip/web/vendor/) is separately licensed; see
+blip/web/vendor/three.LICENSE.

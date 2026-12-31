@@ -17,12 +17,21 @@ blip started as a browser version of **[squawk](https://github.com/cankatabaci/s
 
 ## Quick start
 
-You need the [.NET 10 SDK](https://dotnet.microsoft.com/download). Nothing else is installed or built.
+You need Python 3.11 or newer. With [pipx](https://pipx.pypa.io):
+
+```bash
+pipx install git+https://github.com/notsostubby/blip
+blip
+```
+
+Or from a copy of the code, which is also how to work on it:
 
 ```bash
 git clone https://github.com/notsostubby/blip
 cd blip
-dotnet run
+python3 -m venv .venv
+.venv/bin/pip install -e .
+.venv/bin/blip
 ```
 
 Then open <http://localhost:5757>. It starts at **KRDU with a 100-mile radius**; type an airport code in the **AIRPORT** box, or use **⚙ Location**, to move somewhere else.
@@ -32,7 +41,7 @@ It works without an OpenSky account. A free account raises OpenSky's daily reque
 ## Options
 
 ```bash
-dotnet run -- --lan --port 8080
+blip --lan --port 8080
 ```
 
 | Option | Meaning |
@@ -68,7 +77,7 @@ Distances are in statute miles, speeds in knots, altitudes in feet.
 ![The headset scene, drawn on an ordinary screen](docs/screenshot-headset.png)
 
 ```bash
-dotnet run -- --https
+blip --https
 ```
 
 In the headset's browser open `https://<this machine's address>:5758` and press **VR**. The airspace appears as a model about 90 cm across, floating in front of you.
@@ -138,31 +147,34 @@ Limits worth knowing:
 ## How it is built
 
 ```
-Program.cs                  ASP.NET minimal server: options, endpoints, radar state
-Config/  Models/            Settings and OpenSky data types (from squawk)
-Services/
-  OpenSkyService.cs         OpenSky client with OAuth2 (from squawk)
-  GeoService.cs             Distance, bearing, bounding box (from squawk)
-  AirspaceService.cs        FAA class and special-use airspace
-  MapService.cs             State lines, freeways, cities
-  TerrainService.cs         Elevation grid from terrain tiles, with its own PNG decoder
-  AirportService.cs         Airport code lookup
-  ArcGis.cs                 Feature-service queries and the disk store
-  LocalCertificate.cs       Local HTTPS authority and server certificate
-wwwroot/
-  index.html                The page: 3D and 2D views, drawn on a canvas, no libraries
-  xr.js                     The headset view
-  vendor/                   three.js, used only by the headset view
+blip/
+  __main__.py       Command line: options, addresses, starts the web server
+  app.py            The web application: endpoints, host filter, the page's files
+  config.py         Settings: defaults, config files, environment, saving the location
+  radar.py          The latest OpenSky snapshot and the state the page polls
+  opensky.py        OpenSky client with OAuth2 (ported from squawk)
+  geo.py            Distance, bearing, bounding box (ported from squawk)
+  airspace.py       FAA class and special-use airspace
+  mapdata.py        State lines, freeways, cities
+  terrain.py        Elevation grid from terrain tiles
+  airports.py       Airport code lookup
+  arcgis.py         Feature-service queries
+  store.py          Where files live, and the on-disk store for downloaded data
+  certs.py          Local HTTPS authority and server certificate
+  web/
+    index.html      The page: 3D and 2D views, drawn on a canvas, no libraries
+    xr.js           The headset view
+    vendor/         three.js, used only by the headset view
 ```
 
-The server has no database and no build step beyond `dotnet run`. Endpoints: `/api/state` (aircraft), `/api/airspace`, `/api/map`, `/api/terrain`, `/api/airport?code=`, and `POST /api/config` (save location).
+The server is Python: [FastAPI](https://fastapi.tiangolo.com) on uvicorn, with httpx, NumPy, Pillow and cryptography. It has no database and no build step. Endpoints: `/api/state` (aircraft), `/api/airspace`, `/api/map`, `/api/terrain`, `/api/airport?code=`, and `POST /api/config` (save location).
 
 Two address options help when something is slow: `?perf` shows where each frame's time goes, and `?dpr=1` forces a lower drawing resolution.
 
 ## Credits
 
-- **[squawk](https://github.com/cankatabaci/squawk)** by Cankat Abacı — the original terminal radar this project grew from. `Config/AppConfig.cs`, `Models/`, `Services/OpenSkyService.cs` and `Services/GeoService.cs` come from it unchanged. squawk is released under the MIT licence.
-- **[three.js](https://threejs.org)** — MIT licence, in `wwwroot/vendor/` with its licence file.
+- **[squawk](https://github.com/cankatabaci/squawk)** by Cankat Abacı — the original terminal radar this project grew from. `blip/opensky.py` and `blip/geo.py` are Python ports of its OpenSky client, data model and distance/bearing maths. squawk is released under the MIT licence.
+- **[three.js](https://threejs.org)** — MIT licence, in `blip/web/vendor/` with its licence file.
 - Flight data from **The OpenSky Network**, <https://opensky-network.org>.
 - Airspace and airport data from the **FAA**; map layers from **Esri** and the **US Census Bureau**; terrain from the **Terrain Tiles** open dataset (Mapzen, with data from USGS and others).
 
