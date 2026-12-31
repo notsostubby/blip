@@ -1,0 +1,15 @@
+{
+  "OpenSky": {
+    "ClientId": "your-opensky-client-id",
+    "ClientSecret": "your-opensky-client-secret"
+  },
+  "Location": {
+    "Name": "KRDU",
+    "Latitude": 35.8776,
+    "Longitude": -78.7875
+  },
+  "Radar": {
+    "RadiusKm": 160.9344,
+    "RefreshSeconds": 30
+  }
+}

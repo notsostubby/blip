@@ -1,0 +1,42 @@
+## .NET build output
+bin/
+obj/
+out/
+publish/
+*.user
+*.suo
+
+## Editors
+.vs/
+.vscode/
+.idea/
+*.launch
+*.DotSettings.user
+
+## Secrets and personal settings
+# blip keeps these outside the project (see "Configuration" in the README):
+#   ~/.config/blip/config.json          location, range, OpenSky credentials
+#   ~/.local/share/blip/local-ca.pfx    private key of the local HTTPS authority
+# The rules below are a safety net in case a copy ever lands in this folder.
+config.json
+appsettings*.json
+secrets.json
+.env
+.env.*
+*.pfx
+*.p12
+*.key
+*.pem
+*.crt
+
+## Downloaded map data, if a copy is ever placed here
+*.bin
+airspace_*.json
+boundaries_*.json
+roads_*.json
+cities_*.json
+
+## OS and logs
+.DS_Store
+Thumbs.db
+*.log

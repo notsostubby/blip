@@ -1,0 +1,1404 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>github.com/notsostubby/blip</title>
+<style>
+  :root { --g: #5cff9a; --g-dim: #2a9b5c; --g-faint: #17603a; --bg: #020a06; --amber: #ffd24a; --red: #ff6b5c; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); color: var(--g);
+    font: 13px/1.45 ui-monospace, "DejaVu Sans Mono", Menlo, Consolas, monospace; }
+  body { background: radial-gradient(ellipse at 40% 45%, #062214 0%, #020a06 70%); }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; cursor: grab; touch-action: none; }
+  canvas.dragging { cursor: grabbing; }
+
+  #header { position: fixed; top: 14px; left: 18px; pointer-events: none; text-shadow: 0 0 8px rgba(92,255,154,.5); }
+  #header h1 { margin: 0; font-size: 18px; letter-spacing: .04em; }
+  #header .sub { color: var(--g-dim); }
+
+  #view { position: fixed; top: 66px; left: 18px; display: flex; align-items: center; gap: 6px; color: var(--g-dim); }
+  #view button[data-v] { padding: 1px 12px; opacity: .5; }
+  #view button.on { opacity: 1; background: rgba(92,255,154,.14); border-color: var(--g); }
+  #vrBtn { padding: 1px 12px; opacity: .35; }
+  #view #vrBtn.on { opacity: 1; background: none; }
+  #view #vrBtn.live { background: rgba(92,255,154,.3); }
+  #air { position: fixed; top: 96px; left: 18px; display: flex; align-items: center; gap: 6px; color: var(--g-dim); }
+  #air button { padding: 1px 9px; opacity: .45; }
+  #air button.on { opacity: 1; background: rgba(255,255,255,.06); }
+  #air button[data-c="B"] { color: #6f9dff; border-color: #2c4a8f; }
+  #air button[data-c="C"] { color: #ff66c4; border-color: #8a2e68; }
+  #air button[data-c="D"] { color: #62cfff; border-color: #2b6c8a; border-style: dashed; }
+  #air button[data-c="E"] { color: #c58be8; border-color: #6a4583; }
+  #air button[data-c="R"] { color: #ff6a5a; border-color: #8f3229; }
+  #air button[data-c="MOA"] { color: #e0a060; border-color: #7d5a34; }
+  #air button[data-c="TERRAIN"], #air button[data-c="MAP"], #air button[data-c="ROADS"], #air button[data-c="CITIES"] { color: #b9c9c2; border-color: #56675f; }
+  #vsWrap.off { opacity: .35; }
+  #air .gap { width: 8px; }
+  #airMsg { margin-left: 6px; color: var(--amber); }
+  #busyMsg { margin-left: 6px; color: var(--g-dim); }
+  #goto { display: flex; align-items: center; gap: 6px; margin-left: 18px; }
+  #goto input { width: 74px; padding: 1px 7px; font: inherit; text-transform: uppercase; color: var(--g); background: #010805;
+    border: 1px solid var(--g-faint); border-radius: 3px; }
+  #goto input:focus { outline: none; border-color: var(--g); }
+  #goto input::placeholder { color: var(--g-faint); text-transform: none; }
+  #gotoMsg { color: var(--amber); }
+  #vsWrap { display: flex; align-items: center; gap: 8px; color: var(--g-dim); white-space: nowrap; }
+  #vs { width: 110px; accent-color: var(--g); }
+  #hint { position: fixed; left: 18px; bottom: 44px; color: var(--g-faint); pointer-events: none; }
+
+  #panel { position: fixed; top: 0; right: 0; bottom: 34px; width: 290px; padding: 14px 0 0;
+    background: rgba(2,14,8,.72); border-left: 1px solid var(--g-faint); display: flex; flex-direction: column; }
+  #panel h2 { margin: 0 14px 6px; font-size: 13px; letter-spacing: .15em; display: flex; justify-content: space-between; }
+  #panel .cols { margin: 0 14px; padding-bottom: 6px; color: var(--g-dim); border-bottom: 1px solid var(--g-faint); white-space: pre; }
+  #list { overflow-y: auto; flex: 1; scrollbar-width: thin; scrollbar-color: var(--g-faint) transparent; }
+  .row { padding: 6px 14px; cursor: pointer; border-left: 2px solid transparent; white-space: pre; }
+  .row .l2 { color: var(--g-dim); }
+  .row.hover { background: rgba(92,255,154,.08); }
+  .row.sel { background: rgba(92,255,154,.14); border-left-color: var(--g); }
+  .row.emg, .row.emg .l2 { color: var(--amber); }
+  #empty { padding: 18px 14px; color: var(--g-dim); white-space: normal; }
+
+  #status { position: fixed; left: 0; right: 0; bottom: 0; height: 34px; padding: 0 18px; display: flex; align-items: center;
+    gap: 14px; background: rgba(2,14,8,.85); border-top: 1px solid var(--g-faint); }
+  #status .grow { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #status .err { color: var(--amber); }
+  button { font: inherit; color: var(--g); background: transparent; border: 1px solid var(--g-faint); border-radius: 3px;
+    padding: 3px 10px; cursor: pointer; }
+  button:hover { border-color: var(--g); background: rgba(92,255,154,.1); }
+  button:disabled { opacity: .5; cursor: default; }
+
+  #setup { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,.6); }
+  #setup.open { display: flex; }
+  #setup form { width: 360px; padding: 22px; background: #03140b; border: 1px solid var(--g-dim); border-radius: 6px;
+    box-shadow: 0 0 40px rgba(92,255,154,.15); }
+  #setup h3 { margin: 0 0 14px; letter-spacing: .12em; }
+  #setup label { display: block; margin-top: 10px; color: var(--g-dim); }
+  #setup input { width: 100%; margin-top: 3px; padding: 6px 8px; font: inherit; color: var(--g); background: #010805;
+    border: 1px solid var(--g-faint); border-radius: 3px; }
+  #setup input:focus { outline: none; border-color: var(--g); }
+  #setup .pair { display: flex; gap: 10px; }
+  #setup .pair label { flex: 1; }
+  #setup .actions { display: flex; gap: 8px; margin-top: 18px; }
+  #setup .actions .sp { flex: 1; }
+  #setupErr { color: var(--amber); min-height: 1.4em; margin-top: 10px; }
+
+  @media (max-width: 760px) { #panel { display: none; } }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="header">
+  <h1>◉ github.com/notsostubby/blip</h1>
+  <div class="sub" id="where">connecting…</div>
+</div>
+<div id="view">
+  <span>VIEW&nbsp;&nbsp;&nbsp;&nbsp;</span>
+  <button data-v="3d" title="3D view (V)">3D</button>
+  <button data-v="2d" title="Flat map view, north up (V)">2D</button>
+  <button id="vrBtn" title="Headset view: the airspace as a model in front of you">VR</button>
+  <form id="goto" title="Move the radar to any US airport">
+    <span>AIRPORT</span>
+    <input id="gotoCode" maxlength="4" placeholder="code" autocomplete="off" spellcheck="false">
+    <button type="submit">Go</button>
+    <span id="gotoMsg"></span>
+  </form>
+</div>
+<div id="air">
+  <span>AIRSPACE</span>
+  <button data-c="B" title="Class B">B</button>
+  <button data-c="C" title="Class C">C</button>
+  <button data-c="D" title="Class D">D</button>
+  <button data-c="E" title="Class E floors">E</button>
+  <span class="gap"></span>
+  <button data-c="R" title="Restricted, prohibited and warning areas">R</button>
+  <button data-c="MOA" title="Military operations areas and alert areas">MOA</button>
+  <span class="gap"></span>
+  <button data-c="TERRAIN" title="Shaded ground relief">TERRAIN</button>
+  <button data-c="MAP" title="State lines and coastline">BORDERS</button>
+  <button data-c="ROADS" title="Interstates and other major highways">ROADS</button>
+  <button data-c="CITIES" title="Cities and towns">CITIES</button>
+  <span id="busyMsg"></span>
+  <span id="airMsg"></span>
+</div>
+<div id="hint"></div>
+
+<div id="panel">
+  <h2><span>AIRCRAFT</span><span id="count"></span></h2>
+  <div class="cols">CALLSIGN    DIST    HDG  VERT<br>  FL        SPEED   SQUAWK</div>
+  <div id="list"></div>
+</div>
+
+<div id="status">
+  <span class="grow" id="statusText">…</span>
+  <span id="next"></span>
+  <label id="vsWrap" title="Vertical exaggeration: how much taller altitude is drawn than true scale">
+    <span id="vsLabel">Altitude ×5</span><input id="vs" type="range" min="1" max="20" step="1" value="5">
+  </label>
+  <button id="refreshBtn" title="Refresh now (R)">Refresh</button>
+  <button id="setupBtn" title="Change location and range">⚙ Location</button>
+</div>
+
+<div id="setup">
+  <form id="setupForm">
+    <h3>◉ RADAR LOCATION</h3>
+    <label>Name<input id="fName" placeholder="e.g. KRDU" maxlength="40"></label>
+    <div class="pair">
+      <label>Latitude<input id="fLat" inputmode="decimal" placeholder="35.8776" required></label>
+      <label>Longitude<input id="fLon" inputmode="decimal" placeholder="-78.7875" required></label>
+    </div>
+    <label>Radius (miles)<input id="fRadius" inputmode="decimal" placeholder="100" required></label>
+    <div id="setupErr"></div>
+    <div class="actions">
+      <button type="button" id="geoBtn">Use my location</button>
+      <span class="sp"></span>
+      <button type="button" id="cancelBtn">Cancel</button>
+      <button type="submit">Save</button>
+    </div>
+  </form>
+</div>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const canvas = $("c");
+let ctx = canvas.getContext("2d");      // swapped briefly for an off-screen one in drawStatic
+const DEG = Math.PI / 180;
+const KM_PER_MI = 1.609344, FT_PER_KM = 3280.84;
+const CEIL_KM = 45000 / FT_PER_KM;          // top of the drawn cylinder: 45,000 ft
+const DEFAULT_CAM = { yaw: -0.55, el: 0.36, dist: 2.5 };
+const cam = { ...DEFAULT_CAM };
+
+let W = 0, H = 0, cx = 0, cy = 0, F = 1;
+let R = 160.9;              // ground radius, km
+let vs = 5;                 // vertical exaggeration: drawn height = altitude × vs
+let vsTouched = false;
+let center = null;          // { lat, lon } of the radar
+let refreshSeconds = 30;
+let planes = [];            // latest snapshot, with x/y in km (east/north) and z = altitude in km
+let trails = new Map();     // id -> [[x,y,z], …] reported positions
+let airspace = [];          // prepared FAA volumes, see loadAirspace
+let mapLines = [];          // state lines and coastline as polylines of [x, y] km
+let roads = [];             // { cls, label, pts, anchor } highways
+let cities = [];            // { name, pop, x, y }, largest first
+let staticVersion = 0;      // bumped whenever the terrain, map or airspace picture would change
+let terrain = null;         // elevation grid, shaded texture and 3D mesh; see buildTerrain
+let view2d = localStorage.getItem("blip.view") === "2d";
+const cam2 = { x: 0, y: 0, zoom: 1 };   // 2D view: centre (km) and zoom
+let fetchedAt = 0;          // local ms timestamp of the snapshot
+let nextAt = 0;             // local ms timestamp of the next refresh
+let hoverId = null, selectedId = null;
+let configured = true, hasData = false, lastError = null, serverDown = false;
+let pollTimer = null;
+
+const show = Object.assign({ B: true, C: true, D: true, E: false, R: true, MOA: true, TERRAIN: true, MAP: true, ROADS: true, CITIES: true },
+  JSON.parse(localStorage.getItem("blip.airspace") || "{}"));
+
+// ───────────────────────── camera / projection ─────────────────────────
+
+// ?dpr=1 draws at a fixed pixel density instead of the screen's own, to test whether resolution is what's slow.
+const DPR_OVERRIDE = +new URLSearchParams(location.search).get("dpr") || 0;
+const MAX_PIXELS = 3e6;
+function resize() {
+  W = window.innerWidth; H = window.innerHeight;
+  // Drawing cost grows with the number of pixels, and a big window on a dense screen (a Vision
+  // Pro window, say) can have several times more than a laptop. Past MAX_PIXELS the picture is
+  // drawn at a lower density and stretched to fit.
+  const dpr = DPR_OVERRIDE || Math.min(window.devicePixelRatio || 1, Math.sqrt(MAX_PIXELS / (W * H)));
+  W = window.innerWidth; H = window.innerHeight;
+  canvas.width = W * dpr; canvas.height = H * dpr;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const panelW = W > 760 ? 290 : 0;
+  cx = (W - panelW) / 2; cy = (H - 34) / 2;
+  F = 1.15 * Math.min(W - panelW, H - 34);
+}
+window.addEventListener("resize", resize);
+resize();
+
+// World: x east, y north (km), alt = real altitude (km), drawn vs× taller.
+// Returns [screenX, screenY, depth, pixelsPerKm].
+function project(x, y, alt) {
+  if (view2d) {
+    // Flat map: straight down, north up, altitude ignored. Depth is a constant "fairly near".
+    const s = scale2d();
+    return [cx + (x - cam2.x) * s, cy - (y - cam2.y) * s, (cam.dist - 0.7) * R, s];
+  }
+  const cyw = Math.cos(cam.yaw), syw = Math.sin(cam.yaw);
+  const ce = Math.cos(cam.el), se = Math.sin(cam.el);
+  const x1 = x * cyw - y * syw, y1 = x * syw + y * cyw;
+  const zz = (alt - 0.35 * CEIL_KM) * vs;        // look at a point partway up the cylinder
+  const depth = y1 * ce - zz * se + cam.dist * R;
+  const s = F / Math.max(depth, 0.05 * R);
+  return [cx + x1 * s, cy - (y1 * se + zz * ce) * s, depth, s];
+}
+
+const scale2d = () => 0.36 * F / R * cam2.zoom;     // pixels per km in the 2D view
+
+// 0 for the nearest edge of the cylinder, 1 for the farthest.
+const depthT = d => Math.min(1, Math.max(0, (d - (cam.dist - 1) * R) / (2 * R)));
+
+let drag = null;
+canvas.addEventListener("pointerdown", e => {
+  drag = { x: e.clientX, y: e.clientY, moved: 0 };
+  canvas.setPointerCapture(e.pointerId);
+  canvas.classList.add("dragging");
+});
+canvas.addEventListener("pointermove", e => {
+  if (drag) {
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    drag.moved += Math.abs(dx) + Math.abs(dy);
+    drag.x = e.clientX; drag.y = e.clientY;
+    if (view2d) { cam2.x -= dx / scale2d(); cam2.y += dy / scale2d(); }
+    else {
+      cam.yaw += dx * 0.008;
+      cam.el = Math.min(89 * DEG, Math.max(1 * DEG, cam.el + dy * 0.006));
+    }
+  } else {
+    setHover(pick(e.clientX, e.clientY));
+  }
+});
+canvas.addEventListener("pointerup", e => {
+  canvas.classList.remove("dragging");
+  if (drag && drag.moved < 5) select(pick(e.clientX, e.clientY));   // a click, not a drag
+  drag = null;
+});
+canvas.addEventListener("pointercancel", () => { drag = null; canvas.classList.remove("dragging"); });
+canvas.addEventListener("pointerleave", () => { if (!drag) setHover(null); });
+canvas.addEventListener("wheel", e => {
+  e.preventDefault();
+  const dy = e.deltaMode === 1 ? e.deltaY * 30 : e.deltaY;
+  if (view2d) {
+    // Zoom about the cursor: the point under it stays put.
+    const wx = (e.clientX - cx) / scale2d() + cam2.x, wy = (cy - e.clientY) / scale2d() + cam2.y;
+    cam2.zoom = Math.min(30, Math.max(0.5, cam2.zoom * Math.exp(-dy * 0.0012)));
+    cam2.x = wx - (e.clientX - cx) / scale2d(); cam2.y = wy - (cy - e.clientY) / scale2d();
+  } else {
+    cam.dist = Math.min(8, Math.max(1.3, cam.dist * Math.exp(dy * 0.0012)));
+  }
+}, { passive: false });
+canvas.addEventListener("dblclick", () => {
+  if (view2d) Object.assign(cam2, { x: 0, y: 0, zoom: 1 });
+  else Object.assign(cam, DEFAULT_CAM);
+});
+
+function setView(flat) {
+  view2d = flat;
+  localStorage.setItem("blip.view", flat ? "2d" : "3d");
+  for (const b of document.querySelectorAll("#view button[data-v]")) b.classList.toggle("on", (b.dataset.v === "2d") === flat);
+  $("vsWrap").classList.toggle("off", flat);
+  $("vs").disabled = flat;
+  $("hint").textContent = (flat ? "drag to pan" : "drag to rotate") +
+    " · scroll to zoom · double-click to reset · click an aircraft for details";
+}
+for (const b of document.querySelectorAll("#view button[data-v]")) b.addEventListener("click", () => setView(b.dataset.v === "2d"));
+
+function setVs(v, fromUser) {
+  vs = Math.min(20, Math.max(1, Math.round(v)));
+  if (fromUser) vsTouched = true;
+  $("vs").value = vs;
+  $("vsLabel").textContent = `Altitude ×${vs}`;
+}
+$("vs").addEventListener("input", e => setVs(+e.target.value, true));
+// Default exaggeration: make 45,000 ft about 60% as tall as the radius is wide.
+const autoVs = () => 0.6 * R / CEIL_KM;
+
+// ───────────────────────── aircraft helpers ─────────────────────────
+
+// Position now, dead-reckoned from the last report using speed, track and climb rate.
+function livePos(p, now) {
+  const dt = Math.min(90, Math.max(0, (now - fetchedAt) / 1000));
+  let { x, y, z } = p;
+  if (p.speed != null && p.track != null) {
+    const d = p.speed * dt / 1000;
+    x += d * Math.sin(p.track * DEG); y += d * Math.cos(p.track * DEG);
+  }
+  if (p.vrate != null) z = Math.max(0, z + p.vrate * dt / 1000);
+  return [x, y, z];
+}
+
+function pick(mx, my) {
+  const now = Date.now();
+  let best = null, bestD = 16 * 16;
+  for (const p of planes) {
+    const [sx, sy] = project(...livePos(p, now));
+    const d = (sx - mx) ** 2 + (sy - my) ** 2;
+    if (d < bestD) { bestD = d; best = p.id; }
+  }
+  return best;
+}
+
+const EMERGENCY = { "7700": "⚠ EMERGENCY", "7600": "RADIO FAIL", "7500": "HIJACK" };
+const isEmergency = p => p.squawk in EMERGENCY;
+const fl = p => p.altKnown ? "FL" + String(Math.floor(p.altKm * FT_PER_KM / 100)).padStart(3, "0") : "FL---";
+const knots = p => p.speed != null ? Math.round(p.speed * 1.94384) + "kt" : "---";
+const compass = p => p.track != null ? ["N", "NE", "E", "SE", "S", "SW", "W", "NW"][Math.round(p.track / 45) % 8] : "--";
+const vert = p => p.vrate != null && Math.abs(p.vrate) > 0.5 ? (p.vrate > 0 ? "↑" : "↓") : "→";
+const miles = km => (km / KM_PER_MI).toFixed(1) + "mi";
+const feet = ft => Math.round(ft).toLocaleString("en-US") + " ft";
+
+// ───────────────────────── side list ─────────────────────────
+
+function renderList() {
+  const list = $("list");
+  const scroll = list.scrollTop;
+  list.textContent = "";
+  $("count").textContent = hasData ? String(planes.length) : "";
+  if (!planes.length) {
+    const d = document.createElement("div");
+    d.id = "empty";
+    d.textContent = !hasData ? "Waiting for the first radar sweep…"
+      : `No aircraft within ${Math.round(R / KM_PER_MI)} miles right now.`;
+    list.append(d);
+    return;
+  }
+  for (const p of planes) {
+    const row = document.createElement("div");
+    row.className = "row" + (isEmergency(p) ? " emg" : "");
+    row.dataset.id = p.id;
+    const l1 = document.createElement("div"), l2 = document.createElement("div");
+    l2.className = "l2";
+    l1.textContent = `✈ ${p.callsign.padEnd(8)} ${miles(p.distanceKm).padStart(8)}  ${compass(p).padEnd(3)}  ${vert(p)}`;
+    l2.textContent = `  ${fl(p).padEnd(8)} ${knots(p).padStart(7)}   ${p.squawk ? "SQ:" + p.squawk : "SQ:----"}` +
+      (isEmergency(p) ? " " + EMERGENCY[p.squawk] : "");
+    row.append(l1, l2);
+    row.addEventListener("mouseenter", () => setHover(p.id));
+    row.addEventListener("mouseleave", () => setHover(null));
+    row.addEventListener("click", () => select(p.id === selectedId ? null : p.id));
+    list.append(row);
+  }
+  list.scrollTop = scroll;
+  markRows();
+}
+
+function markRows() {
+  for (const row of $("list").children) {
+    if (!row.dataset.id) continue;
+    row.classList.toggle("hover", row.dataset.id === hoverId);
+    row.classList.toggle("sel", row.dataset.id === selectedId);
+  }
+}
+function setHover(id) { if (id !== hoverId) { hoverId = id; markRows(); } }
+function select(id, scrollList = true) {
+  selectedId = id;
+  markRows();
+  if (id && scrollList) $("list").querySelector(".sel")?.scrollIntoView({ block: "nearest" });
+}
+
+// ───────────────────────── drawing primitives ─────────────────────────
+
+const circlePts = (r, alt, step = 4) => {
+  const l = [];
+  for (let a = 0; a <= 360; a += step) l.push([r * Math.sin(a * DEG), r * Math.cos(a * DEG), alt]);
+  return l;
+};
+
+// Draws a polyline segment by segment so nearer parts are brighter than farther ones.
+function strokeLine(line, rgb, aNear, aFar, width) {
+  ctx.lineWidth = width;
+  let prev = project(...line[0]);
+  for (let i = 1; i < line.length; i++) {
+    const cur = project(...line[i]);
+    const t = depthT((prev[2] + cur[2]) / 2);
+    ctx.strokeStyle = `rgba(${rgb},${(aNear + (aFar - aNear) * t).toFixed(3)})`;
+    ctx.beginPath(); ctx.moveTo(prev[0], prev[1]); ctx.lineTo(cur[0], cur[1]); ctx.stroke();
+    prev = cur;
+  }
+}
+
+function tracePoly(points) {
+  ctx.beginPath();
+  points.forEach((pt, i) => { const p = project(...pt); i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]); });
+  ctx.closePath();
+}
+function fillPoly(points, style) { tracePoly(points); ctx.fillStyle = style; ctx.fill(); }
+
+function text(str, x, y, style, align = "center", size = 12) {
+  ctx.font = `${size}px ui-monospace, "DejaVu Sans Mono", Menlo, Consolas, monospace`;
+  ctx.textAlign = align; ctx.textBaseline = "middle"; ctx.fillStyle = style;
+  ctx.fillText(str, x, y);
+}
+
+// ───────────────────────── terrain ─────────────────────────
+
+// Bilinear lookup in the elevation grid; metres (sea counts as 0), 0 outside the grid.
+function sampleTerrain(t, x, y) {
+  const { n, half, el } = t;
+  const fx = (x + half) / (2 * half) * (n - 1), fy = (y + half) / (2 * half) * (n - 1);
+  if (!(fx >= 0 && fy >= 0 && fx <= n - 1 && fy <= n - 1)) return 0;
+  const ix = Math.min(n - 2, fx | 0), iy = Math.min(n - 2, fy | 0), ax = fx - ix, ay = fy - iy, i = iy * n + ix;
+  const a = el[i] > 0 ? el[i] : 0, b = el[i + 1] > 0 ? el[i + 1] : 0, c = el[i + n] > 0 ? el[i + n] : 0, d = el[i + n + 1] > 0 ? el[i + n + 1] : 0;
+  return (a * (1 - ax) + b * ax) * (1 - ay) + (c * (1 - ax) + d * ax) * ay;
+}
+// Height of the ground at a point, in km. Flat (0) while the terrain layer is off or not loaded.
+const groundKm = (x, y) => terrain && show.TERRAIN ? sampleTerrain(terrain, x, y) / 1000 : 0;
+const onGround = pts => pts.map(([x, y]) => [x, y, groundKm(x, y)]);
+
+// Elevation → colour, dark enough to sit behind the radar display: greens, olive, brown, pale rock.
+const TINT = [[0, [14, 50, 38]], [0.3, [34, 72, 42]], [0.55, [74, 84, 46]], [0.78, [112, 90, 60]], [1, [158, 148, 132]]];
+function tint(t) {
+  let k = 1;
+  while (k < TINT.length - 1 && t > TINT[k][0]) k++;
+  const [t0, a] = TINT[k - 1], [t1, b] = TINT[k], u = Math.min(1, Math.max(0, (t - t0) / (t1 - t0)));
+  return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u];
+}
+
+// el: n×n elevations in metres (Int16Array), rows south→north, each west→east, spanning ±half km.
+// The grid can hold ten million cells, so everything here is written as plain loops.
+function buildTerrain(n, half, el) {
+  const t = { n, half, el };
+  const cellKm = 2 * half / (n - 1), cellM = cellKm * 1000;
+
+  // Colour range from a sample of the land in view, so gentle country still shows its shape.
+  const land = [], step = Math.max(1, Math.floor(n / 250));
+  for (let iy = 0; iy < n; iy += step) for (let ix = 0; ix < n; ix += step) {
+    const e = el[iy * n + ix];
+    if (e > 0 && Math.hypot(ix * cellKm - half, iy * cellKm - half) <= half) land.push(e);
+  }
+  land.sort((a, b) => a - b);
+  const low = land.length ? land[Math.floor(land.length * 0.02)] : 0;
+  const high = Math.max(land.length ? land[Math.floor(land.length * 0.98)] : 0, low + 250);
+
+  const lut = new Uint8Array(256 * 3);
+  for (let k = 0; k < 256; k++) lut.set(tint(k / 255), k * 3);
+
+  // Shaded relief, written straight into image pixels (image rows run north→south).
+  // Light from the north-west; slopes exaggerated more where the country is flatter.
+  const zf = Math.min(8, Math.max(1.5, 1200 / (high - low))) / (2 * cellM);
+  const tScale = 255 / (high - low);
+  const img = new ImageData(n, n), px = img.data;
+  for (let iy = 0; iy < n; iy++) {
+    const row = iy * n, up = Math.min(n - 1, iy + 1) * n, down = Math.max(0, iy - 1) * n;
+    let dst = (n - 1 - iy) * n * 4;
+    for (let ix = 0; ix < n; ix++, dst += 4) {
+      const e = el[row + ix];
+      if (e <= 0) { px[dst] = 8; px[dst + 1] = 26; px[dst + 2] = 44; px[dst + 3] = 255; continue; }
+      const l = el[row + (ix > 0 ? ix - 1 : 0)], r = el[row + (ix < n - 1 ? ix + 1 : ix)], u = el[up + ix], d = el[down + ix];
+      const nx = -zf * ((r > 0 ? r : 0) - (l > 0 ? l : 0)), ny = -zf * ((u > 0 ? u : 0) - (d > 0 ? d : 0));
+      const shade = (-0.5 * nx + 0.5 * ny + 0.707) / Math.sqrt(nx * nx + ny * ny + 1);
+      const f = shade < -0.055 ? 0.3 : shade > 1.055 ? 1.3 : 0.35 + 0.9 * shade;
+      let k = ((e - low) * tScale) | 0;
+      k = (k < 0 ? 0 : k > 255 ? 255 : k) * 3;
+      px[dst] = lut[k] * f; px[dst + 1] = lut[k + 1] * f; px[dst + 2] = lut[k + 2] * f; px[dst + 3] = 255;
+    }
+  }
+  t.tex = document.createElement("canvas");
+  t.tex.width = t.tex.height = n;
+  t.tex.getContext("2d").putImageData(img, 0, 0);
+
+  t.gl = setupTerrainGL(t);      // null if WebGL 2 isn't available; the quad meshes are the fallback
+  return t;
+}
+
+// ── WebGL path: the shaded image as a texture on a mesh raised by elevation. Used for both
+// views, so the full-resolution relief is filtered properly at any zoom or angle.
+
+const TERRAIN_VS = `#version 300 es
+in vec3 aPos;                 // km east, km north, ground height in km
+uniform vec4 uCam;            // cos yaw, sin yaw, cos elevation, sin elevation
+uniform vec4 uView;           // camera distance (km), focal length (px), look-at height (km), vertical exaggeration
+uniform vec4 uScreen;         // centre x, centre y, width, height (CSS px)
+uniform vec4 uFlat;           // 2D view: on/off, centre x (km), centre y (km), px per km
+uniform float uHalf;          // half-width of the grid = radar radius (km)
+out vec2 vUV;
+out vec2 vXY;
+void main() {
+  float sx, sy, depth;
+  if (uFlat.x > 0.5) {
+    sx = uScreen.x + (aPos.x - uFlat.y) * uFlat.w;
+    sy = uScreen.y - (aPos.y - uFlat.z) * uFlat.w;
+    depth = 0.5;
+  } else {
+    // The same projection as project() in the page script.
+    float x1 = aPos.x * uCam.x - aPos.y * uCam.y, y1 = aPos.x * uCam.y + aPos.y * uCam.x;
+    float zz = (aPos.z - uView.z) * uView.w;
+    float d = y1 * uCam.z - zz * uCam.w + uView.x;
+    float s = uView.y / max(d, 0.05 * uHalf);
+    sx = uScreen.x + x1 * s;
+    sy = uScreen.y - (y1 * uCam.w + zz * uCam.z) * s;
+    depth = clamp(d / (2.0 * uView.x), 0.0, 1.0);
+  }
+  gl_Position = vec4(sx / uScreen.z * 2.0 - 1.0, 1.0 - sy / uScreen.w * 2.0, depth * 2.0 - 1.0, 1.0);
+  vXY = aPos.xy;
+  vUV = vec2((aPos.x + uHalf) / (2.0 * uHalf), 1.0 - (aPos.y + uHalf) / (2.0 * uHalf));
+}`;
+const TERRAIN_FS = `#version 300 es
+precision highp float;       // must match the vertex shader: uHalf is shared
+uniform sampler2D uTex;
+uniform float uHalf;
+in vec2 vUV;
+in vec2 vXY;
+out vec4 color;
+void main() {
+  if (dot(vXY, vXY) > uHalf * uHalf) discard;      // only inside the radar's circle
+  color = vec4(texture(uTex, vUV).rgb, 1.0);
+}`;
+
+let glr;      // shared WebGL canvas + program, created on first use; false if unavailable
+function terrainRenderer() {
+  if (glr !== undefined) return glr;
+  glr = false;
+  try {
+    const cv = document.createElement("canvas");
+    const gl = cv.getContext("webgl2", { antialias: true, alpha: true });
+    if (!gl) return glr;
+    const shader = (type, src) => {
+      const sh = gl.createShader(type);
+      gl.shaderSource(sh, src); gl.compileShader(sh);
+      if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(sh));
+      return sh;
+    };
+    const prog = gl.createProgram();
+    gl.attachShader(prog, shader(gl.VERTEX_SHADER, TERRAIN_VS));
+    gl.attachShader(prog, shader(gl.FRAGMENT_SHADER, TERRAIN_FS));
+    gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
+    const u = {};
+    for (const name of ["uCam", "uView", "uScreen", "uFlat", "uHalf", "uTex"]) u[name] = gl.getUniformLocation(prog, name);
+    glr = { cv, gl, prog, u, lost: false };
+    cv.addEventListener("webglcontextlost", () => { glr.lost = true; staticVersion++; });
+  } catch (e) {
+    console.warn("WebGL terrain unavailable, using the 2D fallback:", e);
+    glr = false;
+  }
+  return glr;
+}
+
+// Uploads this terrain's texture and mesh. Returns the handles, or null to use the fallback.
+function setupTerrainGL(t) {
+  const r = terrainRenderer();
+  if (!r || r.lost) return null;
+  const { gl } = r;
+  try {
+    // The image, shrunk only if the graphics card can't take a texture that large.
+    let source = t.tex;
+    const max = gl.getParameter(gl.MAX_TEXTURE_SIZE);
+    if (t.n > max) {
+      source = document.createElement("canvas");
+      source.width = source.height = max;
+      source.getContext("2d").drawImage(t.tex, 0, 0, max, max);
+    }
+    const tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    const aniso = gl.getExtension("EXT_texture_filter_anisotropic");      // keeps it sharp at shallow angles
+    if (aniso) gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
+
+    // 256 × 256 vertices: the most that 16-bit indices can address.
+    const V = 256, M = V - 1, pos = new Float32Array(V * V * 3), idx = new Uint16Array(M * M * 6);
+    for (let j = 0; j < V; j++) for (let k = 0; k < V; k++) {
+      const x = -t.half + 2 * t.half * k / M, y = -t.half + 2 * t.half * j / M, o = (j * V + k) * 3;
+      pos[o] = x; pos[o + 1] = y; pos[o + 2] = sampleTerrain(t, x, y) / 1000;
+    }
+    let o = 0;
+    for (let j = 0; j < M; j++) for (let k = 0; k < M; k++) {
+      const v = j * V + k;
+      idx[o++] = v; idx[o++] = v + 1; idx[o++] = v + V + 1;
+      idx[o++] = v; idx[o++] = v + V + 1; idx[o++] = v + V;
+    }
+    const vao = gl.createVertexArray();
+    gl.bindVertexArray(vao);
+    const vbuf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, vbuf);
+    gl.bufferData(gl.ARRAY_BUFFER, pos, gl.STATIC_DRAW);
+    const loc = gl.getAttribLocation(r.prog, "aPos");
+    gl.enableVertexAttribArray(loc);
+    gl.vertexAttribPointer(loc, 3, gl.FLOAT, false, 0, 0);
+    const ibuf = gl.createBuffer();
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibuf);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
+    gl.bindVertexArray(null);
+    if (gl.getError() !== gl.NO_ERROR) throw new Error("WebGL reported an error while loading the terrain");
+    return { tex, vao, vbuf, ibuf, count: idx.length };
+  } catch (e) {
+    console.warn("WebGL terrain unavailable, using the 2D fallback:", e);
+    return null;
+  }
+}
+
+function freeTerrainGL(t) {
+  if (!t || !t.gl || !glr || glr.lost) return;
+  const { gl } = glr;
+  gl.deleteTexture(t.gl.tex); gl.deleteVertexArray(t.gl.vao); gl.deleteBuffer(t.gl.vbuf); gl.deleteBuffer(t.gl.ibuf);
+  t.gl = null;
+}
+
+function drawTerrainGL(t) {
+  const { cv, gl, prog, u } = glr;
+  if (cv.width !== canvas.width || cv.height !== canvas.height) { cv.width = canvas.width; cv.height = canvas.height; }
+  gl.viewport(0, 0, cv.width, cv.height);
+  gl.clearColor(0, 0, 0, 0);
+  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  gl.enable(gl.DEPTH_TEST);
+  gl.useProgram(prog);
+  gl.uniform4f(u.uCam, Math.cos(cam.yaw), Math.sin(cam.yaw), Math.cos(cam.el), Math.sin(cam.el));
+  gl.uniform4f(u.uView, cam.dist * R, F, 0.35 * CEIL_KM, vs);
+  gl.uniform4f(u.uScreen, cx, cy, W, H);
+  gl.uniform4f(u.uFlat, view2d ? 1 : 0, cam2.x, cam2.y, scale2d());
+  gl.uniform1f(u.uHalf, t.half);
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_2D, t.gl.tex);
+  gl.uniform1i(u.uTex, 0);
+  gl.bindVertexArray(t.gl.vao);
+  gl.drawElements(gl.TRIANGLES, t.gl.count, gl.UNSIGNED_SHORT, 0);
+  gl.bindVertexArray(null);
+  ctx.drawImage(cv, 0, 0, W, H);
+}
+
+// ── Fallback path (no WebGL): the image drawn flat in 2D, coloured quads in 3D.
+
+// An M×M grid of quads over the terrain. Vertices outside the circle are pulled onto its
+// edge so the rim is smooth.
+function buildMesh(t, px, M) {
+  const { n, half } = t, V = M + 1;
+  const m = { M, vx: new Float32Array(V * V), vy: new Float32Array(V * V), vz: new Float32Array(V * V) };
+  const inside = new Uint8Array(V * V);
+  for (let j = 0; j < V; j++) for (let k = 0; k < V; k++) {
+    let x = -half + 2 * half * k / M, y = -half + 2 * half * j / M;
+    const d = Math.hypot(x, y), v = j * V + k;
+    inside[v] = d < half ? 1 : 0;
+    if (d > half) { x *= half / d; y *= half / d; }
+    m.vx[v] = x; m.vy[v] = y; m.vz[v] = sampleTerrain(t, x, y) / 1000;
+  }
+  const quads = [], colors = [];
+  for (let j = 0; j < M; j++) for (let k = 0; k < M; k++) {
+    const v = j * V + k;
+    if (!(inside[v] || inside[v + 1] || inside[v + V] || inside[v + V + 1])) continue;
+    // Colour: the average of a sample of the shaded pixels this quad covers.
+    const x0 = Math.floor(k / M * (n - 1)), x1 = Math.ceil((k + 1) / M * (n - 1));
+    const y0 = Math.floor(j / M * (n - 1)), y1 = Math.ceil((j + 1) / M * (n - 1));
+    const step = Math.max(1, (x1 - x0) >> 3);
+    let r = 0, g = 0, b = 0, count = 0;
+    for (let iy = y0; iy <= y1; iy += step) for (let ix = x0; ix <= x1; ix += step) {
+      const i = ((n - 1 - iy) * n + ix) * 4;
+      r += px[i]; g += px[i + 1]; b += px[i + 2]; count++;
+    }
+    quads.push(v);
+    colors.push(`rgb(${Math.round(r / count)},${Math.round(g / count)},${Math.round(b / count)})`);
+  }
+  m.quads = Int32Array.from(quads); m.colors = colors;
+  m.order = Int32Array.from(quads.keys());
+  m.scr = new Float32Array(V * V * 3);
+  return m;
+}
+
+function drawMesh(g, m) {
+  const V = m.M + 1, scr = m.scr, quads = m.quads;
+  for (let v = 0; v < V * V; v++) {
+    const p = project(m.vx[v], m.vy[v], m.vz[v]);
+    scr[v * 3] = p[0]; scr[v * 3 + 1] = p[1]; scr[v * 3 + 2] = p[2];
+  }
+  // Far quads first, so nearer hills cover what is behind them.
+  m.order.sort((a, b) => scr[quads[b] * 3 + 2] - scr[quads[a] * 3 + 2]);
+  g.lineWidth = 1; g.lineJoin = "round";
+  for (const id of m.order) {
+    const v = quads[id], a = v * 3, b = (v + 1) * 3, c = (v + V + 1) * 3, d = (v + V) * 3;
+    g.beginPath();
+    g.moveTo(scr[a], scr[a + 1]); g.lineTo(scr[b], scr[b + 1]); g.lineTo(scr[c], scr[c + 1]); g.lineTo(scr[d], scr[d + 1]);
+    g.closePath();
+    g.fillStyle = g.strokeStyle = m.colors[id];
+    g.fill(); g.stroke();      // the stroke hides hairline gaps between neighbouring quads
+  }
+}
+
+// Draws the ground. `fine` matters only to the fallback: the detailed mesh once the camera
+// has settled, the coarse one while it moves. Returns false if there is no terrain to draw.
+function drawTerrain(fine) {
+  const t = terrain;
+  if (!t || !show.TERRAIN) return false;
+  if (t.gl && glr && !glr.lost) { drawTerrainGL(t); return true; }
+
+  if (view2d) {
+    const cell = 2 * t.half / (t.n - 1), a = project(-t.half - cell / 2, t.half + cell / 2, 0), size = t.n * cell * a[3];
+    ctx.save(); clipToRadius(0);
+    ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(t.tex, a[0], a[1], size, size);
+    ctx.restore();
+    return true;
+  }
+  if (!t.fine) {
+    const px = t.tex.getContext("2d").getImageData(0, 0, t.n, t.n).data;
+    t.fine = buildMesh(t, px, 100);
+    t.coarse = buildMesh(t, px, 50);
+  }
+  drawMesh(ctx, fine ? t.fine : t.coarse);
+  return true;
+}
+
+let terrainFor = "";
+async function loadTerrain() {
+  const key = `${center.lat},${center.lon},${R}`;
+  terrainFor = key;
+  freeTerrainGL(terrain);
+  terrain = null;
+  drape();
+  busy("terrain", true);
+  try {
+    const res = await fetch("/api/terrain", { cache: "no-store" });
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    const buf = await res.arrayBuffer();
+    if (terrainFor !== key) return;
+    // Header: int32 grid size, int32 reserved, float64 half-width (km); then int16 metres.
+    const head = new DataView(buf), n = head.getInt32(0, true), half = head.getFloat64(8, true);
+    terrain = buildTerrain(n, half, new Int16Array(buf, 16, n * n));
+    drape();
+    busy("terrain", false);
+  } catch (e) {
+    if (terrainFor !== key) return;
+    console.warn("terrain load failed:", e);
+    busy("terrain", false);
+    setTimeout(() => { if (terrainFor === key) loadTerrain(); }, 75000);
+  }
+}
+
+// Sits everything that belongs on the ground at the terrain's height (or back at 0 when the
+// layer is off), and re-bases airspace limits that are defined as heights above the ground.
+function drape() {
+  const set = line => { for (const p of line) p[2] = groundKm(p[0], p[1]); };
+  mapLines.forEach(set);
+  for (const r of roads) set(r.pts);
+  for (const c of cities) c.z = groundKm(c.x, c.y);
+  for (const v of airspace) {
+    const g = groundKm(v.mid[0], v.mid[1]);
+    v.lo = v.loRaw + (v.loAgl ? g : 0);
+    v.hi = v.hiRaw == null ? null : v.hiRaw + (v.hiAgl ? g : 0);
+  }
+  airspace.sort((a, b) => a.lo - b.lo || (a.hi ?? 0) - (b.hi ?? 0));
+  staticVersion++;
+}
+
+// "loading …" note beside the layer buttons, for downloads that can take a while.
+const loading = new Set();
+function busy(what, on) {
+  on ? loading.add(what) : loading.delete(what);
+  $("busyMsg").textContent = loading.size ? `loading ${[...loading].join(", ")}…` : "";
+}
+
+// ───────────────────────── airspace ─────────────────────────
+
+const AIR_STYLE = {
+  B: { rgb: "90,150,255", dash: [] },
+  C: { rgb: "255,95,195", dash: [] },
+  D: { rgb: "95,205,255", dash: [5, 4] },
+  E: { rgb: "197,139,232", dash: [2, 4] },
+  // special-use airspace; `key` is the toggle button that controls it
+  R: { rgb: "255,106,90", dash: [], key: "R" },
+  P: { rgb: "255,60,60", dash: [], key: "R" },
+  W: { rgb: "255,150,70", dash: [6, 3], key: "R" },
+  MOA: { rgb: "224,160,96", dash: [], key: "MOA" },
+  ALERT: { rgb: "224,160,96", dash: [3, 3], key: "MOA" },
+};
+const altLabel = ft => ft >= 18000 ? "FL" + Math.round(ft / 100) : feet(ft);
+
+// Same great-circle maths the server uses for aircraft, so shapes and planes line up.
+function toLocal(lat, lon) {
+  const p1 = center.lat * DEG, p2 = lat * DEG, dl = (lon - center.lon) * DEG;
+  const a = Math.sin((p2 - p1) / 2) ** 2 + Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) ** 2;
+  const d = 2 * 6371 * Math.asin(Math.sqrt(a));
+  const b = Math.atan2(Math.sin(dl) * Math.cos(p2), Math.cos(p1) * Math.sin(p2) - Math.sin(p1) * Math.cos(p2) * Math.cos(dl));
+  return [d * Math.sin(b), d * Math.cos(b)];
+}
+
+let airspaceFor = "";
+async function loadAirspace() {
+  const key = `${center.lat},${center.lon},${R}`;
+  airspaceFor = key;
+  airspace = [];
+  $("airMsg").textContent = "";
+  try {
+    const res = await fetch("/api/airspace", { cache: "no-store" });
+    const body = await res.json();
+    if (airspaceFor !== key) return;                 // location changed while loading
+    if (!res.ok) throw new Error(body.error || "HTTP " + res.status);
+
+    const labelled = new Set();
+    airspace = body.volumes.map(v => {
+      const rings = v.rings.map(r => r.map(([lon, lat]) => toLocal(lat, lon)));
+      const inside = rings.map(r => r.map(([x, y]) => Math.hypot(x, y) <= R));
+      const outer = rings[0];
+      const mid = outer.reduce((m, p) => [m[0] + p[0] / outer.length, m[1] + p[1] / outer.length], [0, 0]);
+      // loAgl / hiAgl: the limit is a height above the ground, resolved against the terrain in drape().
+      const vol = { cls: v.class, ident: v.ident, name: v.name, rings, inside, mid,
+        loRaw: v.lowerFt / FT_PER_KM, hiRaw: v.upperFt == null ? null : v.upperFt / FT_PER_KM,
+        loAgl: v.lowerAgl, hiAgl: v.upperAgl,
+        lo: v.lowerFt / FT_PER_KM, hi: v.upperFt == null ? null : v.upperFt / FT_PER_KM,
+        upperFt: v.upperFt, any: inside.some(r => r.some(Boolean)) };
+      if (vol.hi == null || Math.hypot(...mid) >= R) return vol;
+      if (AIR_STYLE[v.class]?.key) {
+        // Special-use areas are individually named (R-5311A, …), so each gets a label.
+        const low = v.lowerFt === 0 ? "SFC" : altLabel(v.lowerFt);
+        vol.label = `${v.name.replace(/ MOA$/, "")} · ${low}–${altLabel(v.upperFt)}`;
+      } else {
+        // Class airspace: one label per airport, on the piece that starts at the surface.
+        const tag = `${v.ident}|${v.class}`;
+        if (v.lowerFt === 0 && v.ident && !labelled.has(tag)) {
+          labelled.add(tag);
+          vol.label = `${v.ident} ${v.class} · ${feet(v.upperFt)}`;
+        }
+      }
+      return vol;
+    }).filter(v => AIR_STYLE[v.cls] && (v.hi == null || v.any))
+      .sort((a, b) => a.lo - b.lo || (a.hi ?? 0) - (b.hi ?? 0));
+    drape();
+    if (!airspace.length) $("airMsg").textContent = "none charted here (FAA data is US-only)";
+  } catch (e) {
+    if (airspaceFor !== key) return;
+    $("airMsg").textContent = "FAA airspace data unavailable — retrying shortly";
+    setTimeout(() => { if (airspaceFor === key) loadAirspace(); }, 75000);
+  }
+}
+
+let mapFor = "";
+async function loadMap() {
+  const key = `${center.lat},${center.lon},${R}`;
+  mapFor = key;
+  mapLines = []; roads = []; cities = [];
+  try {
+    const res = await fetch("/api/map", { cache: "no-store" });
+    const body = await res.json();
+    if (mapFor !== key) return;
+    if (!res.ok) throw new Error(body.error || "HTTP " + res.status);
+    const local = line => line.map(([lon, lat]) => toLocal(lat, lon));
+    mapLines = body.boundaries.map(local);
+    roads = body.roads.map(r => ({
+      cls: r.class, pts: local(r.line),
+      label: r.class === "I" ? `I-${r.number}` : r.class === "U" ? `US ${r.number}` : "",
+    }));
+    // One name tag per route, at the middle of its longest stretch inside the circle.
+    const longest = new Map();
+    for (const r of roads) {
+      if (!r.label) continue;
+      r.inside = r.pts.filter(([x, y]) => Math.hypot(x, y) < R * 0.93);
+      if (r.inside.length > (longest.get(r.label)?.inside.length ?? 1)) longest.set(r.label, r);
+    }
+    for (const r of longest.values()) r.anchor = r.inside[r.inside.length >> 1];
+    cities = body.cities.map(c => { const [x, y] = toLocal(c.lat, c.lon); return { name: c.name, pop: c.population, x, y }; });
+    drape();
+  } catch {
+    if (mapFor === key) setTimeout(() => { if (mapFor === key) loadMap(); }, 75000);
+  }
+}
+
+function drawMap() {
+  const trace = lines => {
+    ctx.beginPath();
+    for (const line of lines)
+      line.forEach(([x, y, z], i) => { const p = project(x, y, z || 0); i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]); });
+  };
+  ctx.save(); clipToRadius(0); ctx.lineJoin = "round";
+  if (show.MAP && mapLines.length) {
+    trace(mapLines);
+    ctx.strokeStyle = "rgba(170,210,192,0.8)"; ctx.lineWidth = 1.3; ctx.stroke();
+  }
+  if (show.ROADS && roads.length) {
+    trace(roads.filter(r => r.cls !== "I").map(r => r.pts));
+    ctx.strokeStyle = "rgba(205,190,150,0.38)"; ctx.lineWidth = 1; ctx.stroke();
+    trace(roads.filter(r => r.cls === "I").map(r => r.pts));
+    ctx.strokeStyle = "rgba(235,215,160,0.7)"; ctx.lineWidth = 1.8; ctx.stroke();
+  }
+  ctx.restore();
+
+  // Names: biggest cities first, then interstates, then US routes; anything that would overlap is skipped.
+  const placed = [];
+  const free = (x, y, w, h) => {
+    if (placed.some(r => x < r[0] + r[2] && x + w > r[0] && y < r[1] + r[3] && y + h > r[1])) return false;
+    placed.push([x, y, w, h]);
+    return true;
+  };
+  if (show.CITIES) for (const c of cities) {
+    const p = project(c.x, c.y, c.z || 0), big = c.pop >= 100000;
+    const size = big ? 12 : 10, w = c.name.length * size * 0.62 + 12;
+    if (!free(p[0] - 5, p[1] - 8, w + 5, 16)) continue;
+    const d = big ? 3 : 2;
+    ctx.fillStyle = `rgba(225,240,232,${big ? 0.95 : 0.7})`;
+    ctx.fillRect(p[0] - d, p[1] - d, d * 2, d * 2);
+    text(c.name, p[0] + 7, p[1], `rgba(225,240,232,${big ? 0.9 : 0.6})`, "left", size);
+  }
+  if (show.ROADS) for (const major of [true, false]) for (const r of roads) {
+    if (!r.anchor || (r.cls === "I") !== major) continue;
+    const p = project(r.anchor[0], r.anchor[1], r.anchor[2] || 0), w = r.label.length * 6 + 8;
+    if (!free(p[0] - w / 2, p[1] - 7, w, 14)) continue;
+    ctx.fillStyle = "rgba(4,22,13,0.85)"; ctx.fillRect(p[0] - w / 2, p[1] - 7, w, 14);
+    text(r.label, p[0], p[1], `rgba(235,215,160,${major ? 0.95 : 0.65})`, "center", 10);
+  }
+}
+
+function clipToRadius(alt) { tracePoly(circlePts(R, alt, 6)); ctx.clip(); }
+function traceRings(rings) {
+  ctx.beginPath();
+  for (const r of rings) { r.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.closePath(); }
+}
+
+function drawAirspace() {
+  const labels = [];
+  for (const v of airspace) {
+    const { rgb, dash, key } = AIR_STYLE[v.cls];
+    if (!show[key || v.cls]) continue;
+    const lo = v.rings.map(r => r.map(([x, y]) => project(x, y, v.lo)));
+
+    if (v.hi == null) {
+      // No charted ceiling (Class E): draw just the floor, as a sheet at that height.
+      ctx.save(); clipToRadius(v.lo); traceRings(lo);
+      ctx.fillStyle = `rgba(${rgb},0.05)`; ctx.fill("evenodd");
+      ctx.strokeStyle = `rgba(${rgb},0.45)`; ctx.lineWidth = 1; ctx.setLineDash(dash); ctx.stroke();
+      ctx.restore();
+      continue;
+    }
+    const hi = v.rings.map(r => r.map(([x, y]) => project(x, y, v.hi)));
+
+    // Walls. Quads facing toward and away from the camera go in separate paths so that
+    // opposite winding directions don't cancel each other out when filled.
+    // (In the flat view floor, walls and top coincide, so only the top is drawn.)
+    for (const facing of view2d ? [] : [1, -1]) {
+      ctx.beginPath();
+      v.rings.forEach((r, ri) => {
+        for (let i = 1; i < r.length; i++) {
+          if (!v.inside[ri][i - 1] && !v.inside[ri][i]) continue;
+          const a = lo[ri][i - 1], b = lo[ri][i], c = hi[ri][i], d = hi[ri][i - 1];
+          const cross = (b[0] - a[0]) * (d[1] - a[1]) - (b[1] - a[1]) * (d[0] - a[0]);
+          if ((cross >= 0 ? 1 : -1) !== facing) continue;
+          ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.lineTo(c[0], c[1]); ctx.lineTo(d[0], d[1]); ctx.closePath();
+        }
+      });
+      ctx.fillStyle = `rgba(${rgb},0.09)`; ctx.fill();
+    }
+
+    if (!view2d) {
+      ctx.save(); clipToRadius(v.lo); traceRings(lo);
+      ctx.strokeStyle = `rgba(${rgb},0.4)`; ctx.lineWidth = 1; ctx.setLineDash(dash); ctx.stroke();
+      ctx.restore();
+    }
+
+    ctx.save(); clipToRadius(v.hi); traceRings(hi);
+    ctx.fillStyle = `rgba(${rgb},0.13)`; ctx.fill("evenodd");
+    ctx.strokeStyle = `rgba(${rgb},0.85)`; ctx.lineWidth = 1.2; ctx.setLineDash(dash); ctx.stroke();
+    ctx.restore();
+
+    if (v.label) labels.push([v.label, project(v.mid[0], v.mid[1], v.hi), rgb]);
+  }
+  ctx.setLineDash([]);
+  // Nearest first; a label that would sit on top of one already drawn is skipped.
+  const placed = [];
+  labels.sort((a, b) => a[1][2] - b[1][2]);
+  for (const [label, p, rgb] of labels) {
+    const w = label.length * 6.2 + 6, x = p[0] - w / 2, y = p[1] - 16;
+    if (placed.some(r => x < r[0] + w && x + w > r[0] && Math.abs(y - r[1]) < 13)) continue;
+    placed.push([x, y]);
+    text(label, p[0], p[1] - 9, `rgba(${rgb},0.9)`, "center", 10);
+  }
+}
+
+// ───────────────────────── scene ─────────────────────────
+
+// Terrain, map and airspace only change when the camera moves or a layer is switched, and
+// they are by far the most expensive things to draw. So once the camera has been still for
+// a moment they are painted into an off-screen image that is reused every frame; while it
+// is moving they are drawn directly, with the coarse terrain mesh.
+const still = { canvas: document.createElement("canvas"), key: "", movedAt: 0, ready: false };
+function drawStatic() {
+  const paint = fine => {
+    if (!drawTerrain(fine)) fillPoly(circlePts(R, 0), "rgba(20,90,50,0.16)");
+    drawMap();
+    drawAirspace();
+  };
+  const key = [view2d, cam.yaw, cam.el, cam.dist, cam2.x, cam2.y, cam2.zoom, vs, canvas.width, canvas.height, staticVersion].join();
+  const now = performance.now();
+  if (key !== still.key) { still.key = key; still.movedAt = now; still.ready = false; }
+  if (!still.ready) {
+    if (now - still.movedAt < 180) { paint(false); return; }
+    const off = still.canvas, main = ctx;
+    if (off.width !== canvas.width || off.height !== canvas.height) { off.width = canvas.width; off.height = canvas.height; }
+    ctx = off.getContext("2d");
+    try {
+      ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, off.width, off.height);
+      ctx.setTransform(main.getTransform());
+      paint(true);
+    } finally { ctx = main; }
+    still.ready = true;
+  }
+  ctx.drawImage(still.canvas, 0, 0, W, H);
+}
+
+function drawScene(now) {
+  const G = "92,255,154";
+  const edge = (a, alt) => [Math.sin(a) * R, Math.cos(a) * R, alt];
+
+  // ground disc
+  drawStatic();
+
+  // radar sweep: fading trail on the ground, then a vertical sheet up to the ceiling
+  const period = refreshSeconds * 1000;
+  const sweep = ((now % period) / period) * 360;
+  for (let k = 0; k < 30; k++) {
+    const a0 = (sweep - k * 2.5) * DEG, a1 = (sweep - (k + 1) * 2.5) * DEG;
+    fillPoly([[0, 0, 0], edge(a0, 0), edge(a1, 0)], `rgba(${G},${(0.14 * (1 - k / 30) ** 2).toFixed(3)})`);
+  }
+  const sA = sweep * DEG;
+  fillPoly([[0, 0, 0], edge(sA, 0), edge(sA, CEIL_KM), [0, 0, CEIL_KM]], `rgba(${G},0.05)`);
+  const spoke = (a, from = 0) => onGround(Array.from({ length: 33 }, (_, i) => { const r = from + (R - from) * i / 32; return [Math.sin(a) * r, Math.cos(a) * r]; }));
+  strokeLine(spoke(sA), G, 0.9, 0.6, 1.5);
+
+  // ground grid: range rings, N–S / E–W axes
+  [1 / 3, 2 / 3, 1].forEach((f, i) => strokeLine(onGround(circlePts(R * f, 0)), G, i === 2 ? 0.85 : 0.4, i === 2 ? 0.35 : 0.15, i === 2 ? 1.4 : 1));
+  for (const a of [0, 90, 180, 270]) strokeLine(spoke(a * DEG), G, 0.3, 0.12, 1);
+  [1 / 3, 2 / 3, 1].forEach(f => {
+    const a = 62 * DEG, rx = Math.sin(a) * R * f, ry = Math.cos(a) * R * f, p = project(rx, ry, groundKm(rx, ry));
+    text(`${Math.round(R * f / KM_PER_MI)}mi`, p[0] + 4, p[1] - 7, `rgba(${G},0.5)`, "left", 10);
+  });
+
+  // the cylinder: posts, altitude rings, and height labels on the right-hand edge
+  if (!view2d) for (let a = 0; a < 360; a += 30) strokeLine([edge(a * DEG, 0), edge(a * DEG, CEIL_KM)], G, 0.22, 0.05, 1);
+  const labelAz = cam.yaw + Math.PI / 2;        // the azimuth currently at the right edge of the view
+  for (const ft of view2d ? [] : [10000, 18000, 30000, 40000, 45000]) {
+    const alt = ft / FT_PER_KM, top = ft === 45000, classA = ft === 18000;
+    strokeLine(circlePts(R, alt), classA ? "255,255,255" : G, top ? 0.5 : classA ? 0.3 : 0.2, top ? 0.15 : 0.06, 1);
+    const p = project(...edge(labelAz, alt));
+    text(classA ? "18,000 ft · Class A above" : feet(ft), p[0] + 8, p[1], classA ? "rgba(255,255,255,0.55)" : `rgba(${G},0.5)`, "left", 10);
+  }
+
+  // compass labels
+  for (const [label, x, y] of [["N", 0, 1], ["E", 1, 0], ["S", 0, -1], ["W", -1, 0]]) {
+    const p = project(x * R * 1.09, y * R * 1.09, 0);
+    text(label, p[0], p[1], `rgba(${G},${(0.95 - 0.5 * depthT(p[2])).toFixed(2)})`, "center", label === "N" ? 16 : 13);
+  }
+
+  // the radar site
+  const o = project(0, 0, groundKm(0, 0));
+  ctx.strokeStyle = `rgba(${G},0.9)`; ctx.lineWidth = 1.2;
+  ctx.beginPath(); ctx.arc(o[0], o[1], 5, 0, 7); ctx.moveTo(o[0] - 8, o[1]); ctx.lineTo(o[0] + 8, o[1]);
+  ctx.moveTo(o[0], o[1] - 8); ctx.lineTo(o[0], o[1] + 8); ctx.stroke();
+
+  drawAircraft(now);
+}
+
+function drawAircraft(now) {
+  const isFocus = it => it.p.id === hoverId || it.p.id === selectedId;
+  const items = planes.map(p => {
+    const pos = livePos(p, now);
+    return { p, pos, scr: project(...pos) };
+  });
+  items.sort((a, b) => (isFocus(a) - isFocus(b)) || b.scr[2] - a.scr[2]);   // far to near, focused on top
+  const glow = items.length <= 80;      // canvas shadows get slow with hundreds of aircraft
+
+  for (const it of items) {
+    const { p, pos, scr } = it;
+    const [x, y, z] = pos;
+    const focus = isFocus(it);
+    const emg = isEmergency(p);
+    const rgb = it.rgb = emg ? "255,210,74" : focus ? "214,255,230" : "92,255,154";
+    const a = it.a = focus ? 1 : 1 - 0.45 * depthT(scr[2]);
+
+    // trail through reported positions up to the live one
+    const trail = trails.get(p.id);
+    if (trail && trail.length) {
+      const pts = [...trail, pos];
+      ctx.lineWidth = focus ? 1.6 : 1;
+      for (let i = 1; i < pts.length; i++) {
+        const A = project(...pts[i - 1]), B = project(...pts[i]);
+        ctx.strokeStyle = `rgba(${rgb},${(a * 0.55 * i / pts.length).toFixed(3)})`;
+        ctx.beginPath(); ctx.moveTo(A[0], A[1]); ctx.lineTo(B[0], B[1]); ctx.stroke();
+      }
+    }
+
+    // altitude stalk down to the ground, with a small foot marker
+    const g = project(x, y, groundKm(x, y));
+    ctx.strokeStyle = `rgba(${rgb},${(a * (focus ? 0.75 : 0.3)).toFixed(3)})`;
+    ctx.lineWidth = 1; ctx.setLineDash([2, 3]);
+    ctx.beginPath(); ctx.moveTo(scr[0], scr[1]); ctx.lineTo(g[0], g[1]); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = `rgba(${rgb},${(a * 0.5).toFixed(3)})`;
+    if (!view2d) { ctx.beginPath(); ctx.ellipse(g[0], g[1], 2.5, 2.5 * Math.max(0.25, Math.sin(cam.el)), 0, 0, 7); ctx.fill(); }
+
+    // the aircraft: an arrowhead pointing along its track as seen from the camera
+    const size = it.size = Math.min(12, Math.max(5, scr[3] * R * 0.022)) * (focus ? 1.35 : 1);
+    ctx.fillStyle = `rgba(${rgb},${a.toFixed(3)})`;
+    if (glow || focus) { ctx.shadowColor = `rgba(${rgb},0.9)`; ctx.shadowBlur = focus ? 14 : 7; }
+    if (p.track != null) {
+      const ahead = project(x + Math.sin(p.track * DEG) * R * 0.05, y + Math.cos(p.track * DEG) * R * 0.05, z);
+      const ang = Math.atan2(ahead[1] - scr[1], ahead[0] - scr[0]);
+      ctx.save(); ctx.translate(scr[0], scr[1]); ctx.rotate(ang);
+      ctx.beginPath(); ctx.moveTo(size, 0); ctx.lineTo(-size * 0.75, size * 0.62); ctx.lineTo(-size * 0.35, 0);
+      ctx.lineTo(-size * 0.75, -size * 0.62); ctx.closePath(); ctx.fill(); ctx.restore();
+    } else {
+      ctx.beginPath(); ctx.arc(scr[0], scr[1], size * 0.45, 0, 7); ctx.fill();
+    }
+    ctx.shadowBlur = 0;
+
+    if (focus) {
+      ctx.strokeStyle = `rgba(${rgb},0.8)`; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.arc(scr[0], scr[1], size + 6, 0, 7); ctx.stroke();
+    }
+  }
+
+  // Labels: nearest aircraft first, skipping any callsign that would overlap one already drawn.
+  const placed = [];
+  const free = (x, y, w, h) => {
+    for (const r of placed) if (x < r[0] + r[2] && x + w > r[0] && y < r[1] + r[3] && y + h > r[1]) return false;
+    placed.push([x, y, w, h]);
+    return true;
+  };
+  for (const it of [...items].reverse()) {
+    const { p, pos, scr, rgb, a, size } = it;
+    const lx = scr[0] + size + 6, ly = scr[1] - 4;
+    if (!isFocus(it)) {
+      if (free(lx - 2, ly - 7, p.callsign.length * 6.8 + 4, 14)) text(p.callsign, lx, ly, `rgba(${rgb},${a.toFixed(3)})`, "left", 11);
+      continue;
+    }
+    const lines = [`${fl(p)}  ${knots(p)}  ${compass(p)} ${vert(p)}`,
+      `${miles(Math.hypot(pos[0], pos[1]))} out` + (p.altKnown ? `  ${feet(pos[2] * FT_PER_KM)}` : ""),
+      (p.squawk ? `SQ:${p.squawk}` : "SQ:----") + (isEmergency(p) ? "  " + EMERGENCY[p.squawk] : "") + (p.country ? `  ${p.country}` : "")];
+    const w = Math.max(p.callsign.length * 8.2, ...lines.map(l => l.length * 6.8)) + 12;
+    const h = 22 + lines.length * 14;
+    placed.push([lx - 6, ly - 11, w, h]);
+    ctx.fillStyle = "rgba(2,16,9,0.88)";
+    ctx.fillRect(lx - 6, ly - 11, w, h);
+    lines.forEach((l, i) => text(l, lx, ly + 15 + i * 14, `rgba(${rgb},${i < 2 ? 0.85 : 0.6})`, "left", 11));
+    text(p.callsign, lx, ly, `rgba(${rgb},1)`, "left", 13);
+  }
+}
+
+function frame() {
+  const now = Date.now();
+  ctx.clearRect(0, 0, W, H);
+  drawScene(now);
+  updateStatus(now);
+  requestAnimationFrame(frame);
+}
+
+// ───────────────────────── status bar ─────────────────────────
+
+let lastStatus = "";
+function updateStatus(now) {
+  let msg, err = false;
+  if (serverDown) { msg = "● Lost contact with the blip server — retrying…"; err = true; }
+  else if (lastError) { msg = "● " + lastError; err = true; }
+  else if (!hasData) msg = "○ Contacting OpenSky…";
+  else msg = `● Updated ${Math.round((now - fetchedAt) / 1000)}s ago  ·  ${planes.length} aircraft in range`;
+  const next = !serverDown && nextAt ? `Next: ${Math.max(0, Math.ceil((nextAt - now) / 1000))}s` : "";
+  const key = msg + "|" + next + "|" + err;
+  if (key === lastStatus) return;
+  lastStatus = key;
+  $("statusText").textContent = msg;
+  $("statusText").classList.toggle("err", err);
+  $("next").textContent = next;
+}
+
+// ───────────────────────── data ─────────────────────────
+
+async function poll(force = false) {
+  clearTimeout(pollTimer);
+  let delay = 5000;
+  try {
+    const res = await fetch("/api/state" + (force === true ? "?force=true" : ""), { cache: "no-store" });
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    const s = await res.json();
+    serverDown = false;
+    applyState(s);
+    delay = Math.max(2000, s.nextInSeconds * 1000 + 600);
+  } catch {
+    serverDown = true;
+  }
+  pollTimer = setTimeout(poll, delay);
+}
+
+function applyState(s) {
+  const moved = !center || s.radiusKm !== R || s.location.latitude !== center.lat || s.location.longitude !== center.lon;
+  configured = s.configured; hasData = s.hasData; lastError = s.error;
+  R = s.radiusKm; refreshSeconds = s.refreshSeconds;
+  nextAt = Date.now() + s.nextInSeconds * 1000;
+  if (moved) {
+    center = { lat: s.location.latitude, lon: s.location.longitude };
+    trails.clear();
+    if (!vsTouched) setVs(autoVs(), false);
+    loadAirspace();
+    loadMap();
+    loadTerrain();
+  }
+
+  const stamp = Date.now() - s.ageSeconds * 1000;
+  const fresh = s.hasData && Math.abs(stamp - fetchedAt) > 2000;   // a new snapshot, not a re-read of the cache
+  if (fresh) fetchedAt = stamp;
+
+  planes = s.aircraft.map(a => ({
+    ...a,
+    x: a.distanceKm * Math.sin(a.bearing * DEG),
+    y: a.distanceKm * Math.cos(a.bearing * DEG),
+    z: a.altKm,
+  }));
+
+  if (fresh || moved) {
+    const seen = new Set();
+    for (const p of planes) {
+      seen.add(p.id);
+      const t = trails.get(p.id) || [];
+      t.push([p.x, p.y, p.z]);
+      if (t.length > 24) t.shift();
+      trails.set(p.id, t);
+    }
+    for (const id of trails.keys()) if (!seen.has(id)) trails.delete(id);
+  }
+  if (selectedId && !planes.some(p => p.id === selectedId)) selectedId = null;
+  if (hoverId && !planes.some(p => p.id === hoverId)) hoverId = null;
+
+  const { name, latitude: lat, longitude: lon } = s.location;
+  $("where").textContent =
+    `▸ ${name || "Home"}  ${Math.abs(lat).toFixed(4)}°${lat >= 0 ? "N" : "S"} ${Math.abs(lon).toFixed(4)}°${lon >= 0 ? "E" : "W"}  ·  R: ${Math.round(R / KM_PER_MI)} mi`;
+  renderList();
+  openSetup.last = s;
+}
+
+// ───────────────────────── airspace toggles ─────────────────────────
+
+for (const b of document.querySelectorAll("#air button")) {
+  const c = b.dataset.c;
+  b.classList.toggle("on", show[c]);
+  b.addEventListener("click", () => {
+    show[c] = !show[c];
+    b.classList.toggle("on", show[c]);
+    staticVersion++;
+    if (c === "TERRAIN") drape();
+    localStorage.setItem("blip.airspace", JSON.stringify(show));
+  });
+}
+
+// ───────────────────────── setup dialog ─────────────────────────
+
+function openSetup() {
+  const s = openSetup.last;
+  if (s) {
+    $("fName").value = s.location.name || "";
+    $("fLat").value = s.location.latitude;
+    $("fLon").value = s.location.longitude;
+    $("fRadius").value = +(s.radiusKm / KM_PER_MI).toFixed(1);
+  }
+  $("setupErr").textContent = "";
+  $("setup").classList.add("open");
+  $("fName").focus();
+}
+const closeSetup = () => $("setup").classList.remove("open");
+
+$("setupBtn").addEventListener("click", openSetup);
+$("cancelBtn").addEventListener("click", closeSetup);
+$("geoBtn").addEventListener("click", () => {
+  if (!navigator.geolocation) { $("setupErr").textContent = "This browser can't provide a location."; return; }
+  $("setupErr").textContent = "Asking the browser for your location…";
+  navigator.geolocation.getCurrentPosition(
+    pos => {
+      $("fLat").value = pos.coords.latitude.toFixed(4);
+      $("fLon").value = pos.coords.longitude.toFixed(4);
+      $("fName").value = "Home";
+      $("setupErr").textContent = "";
+    },
+    err => { $("setupErr").textContent = "Couldn't get a location: " + err.message; },
+    { timeout: 15000 });
+});
+$("setupForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const num = id => Number($(id).value.trim().replace(",", "."));
+  const body = { name: $("fName").value, latitude: num("fLat"), longitude: num("fLon"), radiusKm: num("fRadius") * KM_PER_MI };
+  if (![body.latitude, body.longitude, body.radiusKm].every(Number.isFinite)) {
+    $("setupErr").textContent = "Latitude, longitude and radius must be numbers.";
+    return;
+  }
+  try {
+    const res = await fetch("/api/config", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    if (!res.ok) { $("setupErr").textContent = (await res.json().catch(() => ({}))).error || "Couldn't save those settings."; return; }
+    closeSetup();
+    poll();
+  } catch {
+    $("setupErr").textContent = "Couldn't reach the blip server.";
+  }
+});
+
+// Jump to a US airport by code: look it up, then save it as the location (same radius).
+$("goto").addEventListener("submit", async e => {
+  e.preventDefault();
+  const code = $("gotoCode").value.trim().toUpperCase(), msg = $("gotoMsg");
+  if (!code) return;
+  msg.textContent = "looking up…";
+  try {
+    const res = await fetch("/api/airport?code=" + encodeURIComponent(code), { cache: "no-store" });
+    const airport = await res.json();
+    if (!res.ok) { msg.textContent = airport.error || "Lookup failed."; return; }
+    const save = await fetch("/api/config", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: airport.code, latitude: airport.latitude, longitude: airport.longitude, radiusKm: R }) });
+    if (!save.ok) { msg.textContent = (await save.json().catch(() => ({}))).error || "Couldn't move there."; return; }
+    msg.textContent = "";
+    $("gotoCode").value = "";
+    $("gotoCode").blur();
+    Object.assign(cam2, { x: 0, y: 0, zoom: 1 });
+    poll();
+  } catch {
+    msg.textContent = "Couldn't reach the blip server.";
+  }
+});
+
+$("refreshBtn").addEventListener("click", () => poll(true));
+window.addEventListener("keydown", e => {
+  if ($("setup").classList.contains("open")) { if (e.key === "Escape") closeSetup(); return; }
+  if (e.target instanceof HTMLInputElement && e.target.type !== "range") return;      // typing, not a shortcut
+  if (e.key === "r" || e.key === "R") poll(true);
+  if (e.key === "v" || e.key === "V") setView(!view2d);
+  if (e.key === "Escape") select(null);
+});
+
+// Headset view. Its code (and three.js) is only fetched by browsers that offer WebXR; xr.js
+// sets window.blipVR once it has confirmed an immersive session is possible.
+if (navigator.xr || /[?&]xrtest/.test(location.search)) import("./xr.js").catch(e => console.warn("VR view failed to load:", e));
+$("vrBtn").addEventListener("click", async () => {
+  const msg = $("gotoMsg");
+  msg.textContent = "";
+  if (!window.blipVR) {
+    msg.textContent = !window.isSecureContext ? "VR needs the https:// address (start the server with --https)."
+      : "This browser doesn't offer a VR headset view.";
+    return;
+  }
+  try { await window.blipVR.toggle(); }
+  catch (e) { msg.textContent = "Couldn't start VR: " + (e?.message || e); }
+});
+
+// ?perf — a readout of where each frame's time goes, for diagnosing a slow browser.
+if (new URLSearchParams(location.search).has("perf")) {
+  const box = document.createElement("pre");
+  box.style.cssText = "position:fixed;left:18px;bottom:70px;margin:0;padding:8px 10px;z-index:20;background:rgba(0,0,0,.85);color:#fff;font:13px/1.45 ui-monospace,Menlo,monospace;pointer-events:none";
+  document.body.append(box);
+  const t = { frame: 0, static: 0, aircraft: 0, status: 0, frames: 0, repaints: 0, resizes: 0, since: performance.now() };
+  const timed = (fn, slot) => function (...a) { const t0 = performance.now(); try { return fn.apply(this, a); } finally { t[slot] += performance.now() - t0; } };
+  const plainStatic = drawStatic;
+  drawStatic = timed(() => { const was = still.ready; plainStatic(); if (!was) t.repaints++; }, "static");
+  drawAircraft = timed(drawAircraft, "aircraft");
+  updateStatus = timed(updateStatus, "status");
+  drawScene = timed(drawScene, "frame");
+  window.addEventListener("resize", () => t.resizes++);
+  setInterval(() => {
+    const secs = (performance.now() - t.since) / 1000, n = Math.max(1, t.frames = t.frames || 1);
+    const ms = v => (v / n).toFixed(1).padStart(6) + " ms";
+    box.textContent = [
+      `frames/sec        ${(t.frames / secs).toFixed(1)}`,
+      `drawing a frame   ${ms(t.frame)}`,
+      `  ground layers   ${ms(t.static)}   (full repaints/sec: ${(t.repaints / secs).toFixed(1)})`,
+      `  aircraft        ${ms(t.aircraft)}   (${planes.length} aircraft)`,
+      `  grid and sweep  ${ms(t.frame - t.static - t.aircraft)}`,
+      `status bar        ${ms(t.status)}`,
+      `canvas            ${canvas.width}×${canvas.height} px, window ${W}×${H}, density ${window.devicePixelRatio}${DPR_OVERRIDE ? " (forced " + DPR_OVERRIDE + ")" : ""}`,
+      `terrain           ${!terrain ? "not loaded" : !show.TERRAIN ? "off" : terrain.gl && glr && !glr.lost ? "WebGL" : "2D fallback"}`,
+      `resize events/sec ${(t.resizes / secs).toFixed(1)}    VR module ${window.blipVR ? "ready" : navigator.xr ? "loaded, VR unavailable" : "not loaded"}`,
+    ].join("\n");
+    Object.assign(t, { frame: 0, static: 0, aircraft: 0, status: 0, frames: 0, repaints: 0, resizes: 0, since: performance.now() });
+  }, 2000);
+  const countFrame = () => { t.frames++; requestAnimationFrame(countFrame); };
+  requestAnimationFrame(countFrame);
+}
+
+setVs(vs, false);
+setView(view2d);
+poll();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
